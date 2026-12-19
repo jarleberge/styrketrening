@@ -49,6 +49,7 @@ button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:0 14px;
 <span class="wk" id="weektxt">Henter logg …</span>
 <button class="cta" id="go" type="button">Start økt A</button>
 </div>
+<button type="button" class="wx" id="wexit">Avslutt veiviseren</button>
 <p class="st" id="status"></p>
 </div></header>
 <nav class="tabs"><div class="wrap">
@@ -133,7 +134,10 @@ details{margin:6px 0 0;font-size:15px}summary{cursor:pointer;color:var(--mut);di
 .steps{display:flex;gap:6px;margin-bottom:12px}.steps button{flex:1;min-height:40px;padding:0;font-weight:600;border:2px solid var(--line);background:var(--bg)}.steps button[aria-current=true]{border-color:var(--red);background:var(--red);color:#fff}
 .res{border-top:1px solid var(--line);padding-top:12px}.res h3{font-size:21px;margin-top:10px}.res ul,.tips ul{margin:4px 0;padding-left:20px}
 .tips{margin:0 0 12px}
-.onb .tabs,.onb .top .row,.onb .st{display:none}
+.wizm{--red:#1f4fa8}
+.wizm .tabs,.wizm .top .row,.wizm .st{display:none}
+.wx{display:none;margin-top:14px;background:none;border:2px solid rgba(255,255,255,.8);color:#fff;font-weight:600}
+.wizm:not(.onb) .wx{display:inline-block}
 .welc{background:var(--card);border-radius:16px;padding:26px 18px;display:grid;gap:16px}
 .welc h2{font-size:clamp(40px,11vw,56px)}.welc p{margin:0;font-size:18px}
 .welc ol{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:10px}
@@ -293,7 +297,7 @@ const nextAB=()=>{const l=abLogs()[0];const ab=plan.sessions.filter(s=>!s.rehab)
 function head(){
 const wk=monday(today()),n=abLogs().filter(l=>monday(l.date)===wk).length,r=logs.filter(l=>monday(l.date)===wk).length-n;
 const[g,gm]=G(),gt=g===gm?g:g+'–'+gm,al=abLogs();let k=0;for(let i=n>=g?0:1;i<60;i++){const d=pd(wk);d.setDate(d.getDate()-7*i);const w=ds(d);if(al.filter(l=>monday(l.date)===w).length>=g)k++;else break}
-$('#ttl').textContent='Styrke '+gt+'× i uka';
+$('#ttl').textContent=view==='wiz'?'Veiviser: nytt program':'Styrke '+gt+'× i uka';
 $('#plates').innerHTML=Array.from({length:gm},(_,i)=>`<span class="pl ${i<n?'on':''} ${i>=g?'opt':''}"></span>`).join('');
 $('#weektxt').textContent=(mode==='loading'?'Henter logg …':n+' av '+gt+(gm===1?' økt':' økter')+' denne uka'+(r?' · '+r+' rehab':'')+(k>1?' · '+k+' uker på rad':''));
 const nx=S(nextAB());$('#go').textContent='Start '+(nx?nx.name:'økt');
@@ -389,7 +393,16 @@ ${kgEx.length?`<label class="hint" for="exsel">Øvelse</label><select id="exsel"
 ${logs.length?logs.map(l=>`<div class="log"><div class="lh"><h3>${fd(l.date)} · ${esc(l.sessName||l.sess)}${l.edited?' <span class="tag">endret</span>':''}</h3><span class="bs"><button type="button" class="edt" data-ed="${esc(l.id)}">Rediger</button><button type="button" class="del" data-del="${esc(l.id)}">Slett</button></span></div>
 ${l.knee!==''&&l.knee!=null?`<p>${esc(AR()||'Smerte')}: ${esc(l.knee)}/10</p>`:''}
 ${(l.entries||[]).map(e=>`<p><b>${esc(e.name||X(e.ex).name)}</b>: ${(e.sets||[]).map(s=>esc(fset(e.unit||X(e.ex).unit,s,e.side??X(e.ex).side))).join(' · ')}</p>`).join('')}
-${l.note?`<p><i>${esc(l.note)}</i></p>`:''}</div>`).join(''):'<p class="hint">Ingen økter logget ennå.</p>'}</section>`;
+${l.note?`<p><i>${esc(l.note)}</i></p>`:''}</div>`).join(''):'<p class="hint">Ingen økter logget ennå.</p>'}</section>
+<section class="box"><h2>Flytt loggen</h2>
+<p class="hint" style="margin-bottom:10px">Ta med økter og program til en annen enhet eller versjon av appen.</p>
+<div class="acts" style="margin-top:0"><button type="button" class="pri" data-lx="copy">Kopier logg</button><button type="button" data-lx="file">Last ned fil</button></div>
+<details data-d="_imp" ${openD.has('_imp')?'open':''}><summary>Importer logg</summary>
+<div class="acts"><button type="button" class="pri" data-lx="clip">Hent fra utklippstavlen</button></div>
+<label class="wf" style="margin-top:10px">Eller lim inn her<textarea id="lximp" rows="4"></textarea></label>
+<label class="wf">Eller velg en fil<input type="file" id="lxfile" accept=".json,.txt,application/json,text/plain"></label>
+<label class="ck"><input type="checkbox" id="lxplan" ${logs.length?'':'checked'}>Ta også inn programmet</label>
+<div class="acts"><button type="button" data-lx="go">Importer</button></div></details></section>`;
 }
 
 function rProg(){
@@ -468,7 +481,7 @@ const RULES=`- "logges": "kg" (vekt og reps), "rep" (bare reps) eller "s" (sekun
 - "anbefalinger": 3–6 korte, personlige råd, f.eks. hvordan styrken passer med hovedidretten, hva jeg skal passe på med skadene, og når jeg bør øke.
 - All tekst skal være på norsk.
 - Si fra til meg hvis noe av det jeg beskriver bør undersøkes av lege eller fysioterapeut før jeg trener.`;
-const exp=p=>({format:'styrke-program-1',navn:p.name||'',okterPerUke:G()[0],utsattOmrade:AR(),trinnOkter:p.stepLen||4,anbefalinger:p.tips||[],ovelser:Object.fromEntries(Object.entries(p.exercises).filter(([id])=>p.sessions.some(s=>s.items.some(i=>i.ex===id))).map(([id,x])=>[id,{navn:x.name,logges:x.unit,type:x.kind,utsatt:!!x.knee,side:x.side??(DEF.exercises[id]&&DEF.exercises[id].side)??'',beskrivelse:x.desc||''}])),okter:p.sessions.map(s=>({id:s.id,navn:s.name,undertittel:s.sub||'',rehab:!!s.rehab,ovelser:s.items.map(i=>({ovelse:i.ex,sett:i.sets,reps:String(i.reps),rir:String(i.rir??''),startKg:String(i.start??''),notat:i.note||''}))}))});
+const exp=p=>({format:'styrke-program-1',navn:p.name||'',okterPerUke:G()[0],okterPerUkeMaks:G()[1],utsattOmrade:AR(),trinnOkter:p.stepLen||4,anbefalinger:p.tips||[],ovelser:Object.fromEntries(Object.entries(p.exercises).filter(([id])=>p.sessions.some(s=>s.items.some(i=>i.ex===id))).map(([id,x])=>[id,{navn:x.name,logges:x.unit,type:x.kind,utsatt:!!x.knee,side:x.side??(DEF.exercises[id]&&DEF.exercises[id].side)??'',beskrivelse:x.desc||''}])),okter:p.sessions.map(s=>({id:s.id,navn:s.name,undertittel:s.sub||'',rehab:!!s.rehab,ovelser:s.items.map(i=>({ovelse:i.ex,sett:i.sets,reps:String(i.reps),rir:String(i.rir??''),startKg:String(i.start??''),notat:i.note||''}))}))});
 const logLines=()=>logs.slice(0,6).map(l=>l.date+' '+(l.sessName||l.sess)+(l.knee!==''&&l.knee!=null?' (smerte '+l.knee+'/10)':'')+': '+(l.entries||[]).map(e=>(e.name||e.ex)+' '+(e.sets||[]).map(s=>fset(e.unit||'kg',s,'')).join(', ')).join('; ')).join(NL);
 function prompt1(){
 const L=(t,v)=>'- '+t+': '+(String(v||'').trim()||'ikke oppgitt');
@@ -538,7 +551,8 @@ if(wstep<0&&!first)wstep=0;
 if(wstep<0){$('#main').innerHTML=`<section class="welc"><h2>Velkommen</h2><p>Få et styrkeprogram som passer deg, idretten din og eventuelle skader.</p>
 <ol><li>Svar på noen korte spørsmål</li><li>La Claude eller ChatGPT lage programmet</li><li>Lim svaret inn her</li></ol>
 <button type="button" class="cta big" data-ws="0">Kom i gang</button>
-<button type="button" class="mini" id="wskip">Hopp over og bruk eksempelprogrammet</button></section>`;return}
+<button type="button" class="mini" id="wskip">Hopp over og bruk eksempelprogrammet</button>
+<button type="button" class="mini" id="wlog">Jeg har en logg fra før</button></section>`;return}
 const Q=QS[wstep],prev=ls.get('trening.prev');let body;
 if(wstep<QN&&Q.x)body=fld('physio','Øvelser fra fysioterapeut','',1)+fld('like','Øvelser du liker','',1)+fld('avoid','Øvelser du vil unngå','',1)+fld('lifts','Hva du løfter nå','F.eks. benk 60 kg × 5',1)+fld('other','Annet','',1);
 else if(wstep<QN){const c2=Q.o.length>3&&Q.o.every(o=>o.length<12),cur=wiz[Q.k],own=Q.m||Q.o.includes(cur)?'':esc(cur);
@@ -568,12 +582,49 @@ if(b.dataset.nav){const s=+b.dataset.nav;let j=wstep+s;if(skipQ(j))j+=s;goW(j);r
 if(b.dataset.q){const Q=QS[wstep],o=b.dataset.o;if(!Q||Q.x)return;if(Q.m){const a=wiz[Q.k],i=a.indexOf(o);i<0?a.push(o):a.splice(i,1);b.setAttribute('aria-pressed',i<0);saveWiz();return}
 wiz[Q.k]=o;saveWiz();b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));const at=wstep;setTimeout(()=>{if(view==='wiz'&&wstep===at)goW(at+1+(skipQ(at+1)?1:0))},160);return}
 if(b.id==='impclip'){await clipTry(true);return}
+if(b.id==='wlog'){first=false;openD.add('_imp');view='logg';render();window.scrollTo({top:0});return}
 if(b.id==='wskip'){first=false;ls.set('trening.seen',1);ls.set('trening.wstep',null);try{if(mode==='db'&&planReady)await persistPlan(clone(plan))}catch(e){}view='okt';render();window.scrollTo({top:0});return}
 if(b.dataset.w){const k=b.dataset.w,o=b.dataset.o;if(b.dataset.m){const a=wiz[k],i=a.indexOf(o);i<0?a.push(o):a.splice(i,1);b.setAttribute('aria-pressed',i<0)}else{wiz[k]=o;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}saveWiz();const p=$('#wprompt');if(p)p.value=prompt1();return}
 if(b.dataset.cp){await copy(prompt1());return}
 if(b.id==='impchk'){imp.text=$('#imptxt').value;imp.res=parseProg(imp.text);$('#impres').innerHTML=impHtml();return}
 if(b.id==='impuse'&&imp.res&&imp.res.plan){b.disabled=true;const p2=clone(imp.res.plan),old=clone(plan);try{await persistPlan(p2);ls.set('trening.prev',old);first=false;ls.set('trening.seen',1);plan=p2;edit=null;dirty=false;drafts={};saveDrafts();imp={text:'',res:null};sess=null;editId=null;view='okt';toast('Programmet er tatt i bruk');render();window.scrollTo({top:0})}catch(err){fail(err);b.disabled=false}return}
 if(b.id==='impundo'){const o=ls.get('trening.prev');if(!o)return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Bekreft: bytt tilbake';return}b.disabled=true;try{await persistPlan(o);plan=o;ls.set('trening.prev',null);edit=null;dirty=false;drafts={};saveDrafts();sess=null;editId=null;view='okt';toast('Forrige program er tilbake');render()}catch(err){fail(err);b.disabled=false}}
+}
+async function copyT(t){try{await navigator.clipboard.writeText(t);return true}catch(e){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.focus();a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e2){return false}}}
+const logExp=()=>JSON.stringify({format:'styrke-logg-1',eksportert:today(),standard:!plan.imported,program:exp(plan),logs});
+const sStr=(v,n)=>String(v??'').slice(0,n);
+function cleanLog(l){
+if(!l||typeof l!=='object'||!/^\d{4}-\d{2}-\d{2}$/.test(l.date)||!Array.isArray(l.entries))return null;
+const ts=+l.ts||pd(l.date).getTime(),id=/^[\w-]{1,60}$/.test(l.id)?l.id:l.date.replace(/-/g,'')+'-'+ts.toString(36);
+const kn=l.knee===''||l.knee==null?'':Math.min(10,Math.max(0,+l.knee||0));
+const entries=l.entries.slice(0,40).map(e=>{if(!e||typeof e!=='object'||!Array.isArray(e.sets))return null;const unit=['kg','rep','s'].includes(e.unit)?e.unit:'kg';
+const sets=e.sets.slice(0,20).map(s=>{const r=num(s&&s.reps);if(r==null)return null;const k=num(s.kg);return{kg:unit==='kg'&&k!=null?k:'',reps:r}}).filter(Boolean);
+return sets.length?{ex:sStr(e.ex,40),name:sStr(e.name||e.ex,80),unit,side:e.side==='bein'?'bein':e.side==='side'?'side':'',sets}:null}).filter(Boolean);
+if(!entries.length)return null;
+const o={id,date:l.date,ts,sess:sStr(l.sess,12),sessName:sStr(l.sessName||l.sess,40),knee:kn,note:sStr(l.note,2000),entries};if(+l.edited)o.edited=+l.edited;return o;
+}
+async function logImp(txt,withPlan){
+const t=String(txt||''),a=t.indexOf('{'),z=t.lastIndexOf('}');let o=null;
+try{o=JSON.parse(t.slice(a,z+1))}catch(e){}
+if(!o||o.format!=='styrke-logg-1'||!Array.isArray(o.logs)){toast('Fant ingen logg i teksten');return false}
+let add=0,skip=0,bad=0,pl='';
+for(const raw of o.logs.slice(0,2000)){const l=cleanLog(raw);if(!l){bad++;continue}const ex=logs.find(x=>x.id===l.id);if(ex&&(ex.edited||ex.ts||0)>=(l.edited||l.ts)){skip++;continue}
+try{await persistLog(l);add++}catch(e){fail(e);break}}
+if(withPlan&&o.program){const r=parseProg(JSON.stringify(o.program));if(r.plan){if(o.standard)delete r.plan.imported;try{const old=clone(plan);await persistPlan(r.plan);ls.set('trening.prev',old);plan=r.plan;edit=null;dirty=false;drafts={};saveDrafts();pl=' Programmet er byttet.'}catch(e){fail(e)}}else pl=' Programmet kunne ikke leses.'}
+first=false;ls.set('trening.seen',1);
+toast(add+' økter importert'+(skip?', '+skip+' fantes fra før':'')+(bad?', '+bad+' ugyldige':'')+'.'+pl);render();return true;
+}
+async function lxClick(b){
+const a=b.dataset.lx;
+if(a==='copy'){toast(await copyT(logExp())?'Loggen er kopiert ('+logs.length+' økter)':'Kunne ikke kopiere. Bruk Last ned fil.');return}
+if(a==='file'){const name='styrkelogg-'+today()+'.json',data=logExp();
+if(window.claude&&window.claude.use){let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}
+if(!dl){toast('Kan ikke lagre fil her. Bruk Kopier logg.');return}
+try{await dl.save({filename:name,data});toast('Filen er lagret')}catch(e){toast(e&&e.code==='declined'?'Lagring avbrutt':'Filen ble ikke lagret. Bruk Kopier logg.')}return}
+try{const u=URL.createObjectURL(new Blob([data],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}catch(e){toast('Kunne ikke lage fil. Bruk Kopier logg.')}return}
+const wp=!!($('#lxplan')&&$('#lxplan').checked);
+if(a==='clip'){let t='';try{t=await navigator.clipboard.readText()}catch(e){toast('Får ikke lest utklippstavlen. Lim inn i feltet.');return}await logImp(t,wp);return}
+if(a==='go'){b.disabled=true;await logImp($('#lximp').value,wp);b.disabled=false}
 }
 let lastClip='';
 async function clipTry(manual){
@@ -606,12 +657,12 @@ const inp=b.closest('.set').querySelector('[data-f=reps]'),secs=num(inp.value)||
 beep(440,.05);tmr={ex,i,key:curKey(),secs,start:Date.now()+3000,end:Date.now()+3000+secs*1000,go:false};tmr.iv=setInterval(tmTick,200);tmTick();
 }
 function render(){
-pending=false;head();document.body.classList.toggle('onb',first&&view==='wiz');
+pending=false;head();document.body.classList.toggle('wizm',view==='wiz');document.body.classList.toggle('onb',first&&view==='wiz');
 document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));
 if(view==='okt')rOkt();else if(view==='logg')rLogg();else if(view==='prog')rProg();else if(view==='wiz')rWiz();else $('#main').innerHTML=(plan.imported?'<p class="hint" style="margin:0 0 12px">Du bruker et importert program. Teksten under beskriver standardforslaget, ikke programmet ditt.</p>':'')+$('#om').innerHTML;
 }
 const busy=()=>{const a=document.activeElement;return a&&$('#main').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)};
-const soft=()=>{if((view==='okt'||view==='prog'||view==='wiz')&&busy()){pending=true;head()}else render()};
+const soft=()=>{if(busy()){pending=true;head()}else render()};
 
 async function persistLog(l){
 if(mode==='db'){await db.collection('logs').doc(l.id).set(l)}
@@ -628,9 +679,11 @@ else{plan=p;ls.set('trening.plan',p)}
 const fail=e=>toast('Kunne ikke lagre'+(e&&e.code==='invalid_argument'?': du har ikke skrivetilgang':e&&e.code==='quota_exceeded'?': lagringen er full':''));
 
 $('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;view=b.dataset.v;render();window.scrollTo({top:0})});
+$('#wexit').addEventListener('click',()=>{view='okt';render();window.scrollTo({top:0})});
 $('#go').addEventListener('click',()=>{view='okt';editId=null;sess=nextAB();render();$('.tabs').scrollIntoView()});
 
 const M=$('#main');
+M.addEventListener('change',async e=>{const t=e.target;if(t.id!=='lxfile'||!t.files||!t.files[0])return;try{await logImp(await t.files[0].text(),!!($('#lxplan')&&$('#lxplan').checked))}catch(err){toast('Kunne ikke lese filen')}});
 M.addEventListener('keydown',e=>{const t=e.target;if(view==='wiz'&&e.key==='Enter'&&t.tagName==='INPUT'&&t.dataset.w&&wstep>=0&&wstep<QN){e.preventDefault();goW(wstep+1+(skipQ(wstep+1)?1:0))}});
 M.addEventListener('paste',e=>{if(e.target.id==='imptxt')setTimeout(()=>{const a=$('#imptxt');if(!a)return;imp.text=a.value;imp.res=parseProg(imp.text);$('#impres').innerHTML=impHtml()},0)});
 M.addEventListener('change',async e=>{const t=e.target;if(t.id!=='impfile'||!t.files||!t.files[0])return;try{imp.text=await t.files[0].text();imp.res=parseProg(imp.text);rWiz()}catch(err){toast('Kunne ikke lese filen')}});
@@ -655,6 +708,7 @@ else if(view==='wiz'){if(t.dataset.w){wiz[t.dataset.w]=t.type==='checkbox'?t.che
 M.addEventListener('click',async e=>{
 const b=e.target.closest('button');if(!b)return;
 if(view==='wiz'){await wizClick(b);return}
+if(view==='logg'&&b.dataset.lx){await lxClick(b);return}
 if(view==='okt'){
 if(b.dataset.a==='cancel'){delete drafts[curKey()];saveDrafts();editId=null;view='logg';render();return}
 if(b.dataset.s){sess=b.dataset.s;render();return}
